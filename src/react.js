@@ -1,0 +1,33 @@
+import { createContext, createElement as h, useContext, useEffect, useMemo, useState } from "react";
+import { createAccountClient } from "./index.js";
+
+const Ctx = createContext(null);
+
+// status: "loading" | "signedIn" | "signedOut" | "error"
+export function AccountProvider({ accountUrl = "/account", children }) {
+  const [client, setClient] = useState(null);
+  const [state, setState] = useState({ status: "loading", user: null });
+  useEffect(() => {
+    let on = true;
+    const c = createAccountClient({ accountUrl });
+    const apply = (u) => on && setState({ status: u ? "signedIn" : "signedOut", user: u });
+    setClient(c);
+    c.ready.then(apply).catch(() => on && setState({ status: "error", user: null }));
+    const off = c.onChange(apply);
+    return () => { on = false; off(); c.destroy(); setClient(null); };
+  }, [accountUrl]);
+  const value = useMemo(() => ({
+    ...state,
+    getToken: (o) => client.getToken(o), fetch: (...a) => client.fetch(...a),
+    signIn: (o) => client.signIn(o), signOut: () => client.signOut(),
+  }), [state, client]);
+  return h(Ctx.Provider, { value }, children);
+}
+export const useAccount = () => useContext(Ctx);
+
+// Renders children only when signed in; sends signed-out visitors to Account's sign-in page and back.
+export function RequireAccount({ children, fallback = null }) {
+  const a = useAccount();
+  useEffect(() => { if (a?.status === "signedOut") a.signIn(); }, [a?.status]); // eslint-disable-line
+  return a?.status === "signedIn" ? children : fallback;
+}

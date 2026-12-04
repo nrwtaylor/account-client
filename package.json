@@ -1,17 +1,37 @@
 {
   "name": "account-client",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Client for apps on the same origin as Account: signed-in user and Firebase ID token via a hidden iframe bridge. No Firebase, no config, no auth pages.",
   "type": "module",
   "license": "Apache-2.0",
   "sideEffects": false,
-  "files": ["src", "README.md"],
+  "files": [
+    "src",
+    "README.md"
+  ],
   "exports": {
-    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
-    "./react": { "types": "./src/react.d.ts", "default": "./src/react.js" },
-    "./bridge": { "types": "./src/bridge.d.ts", "default": "./src/bridge.js" }
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./react": {
+      "types": "./src/react.d.ts",
+      "default": "./src/react.js"
+    },
+    "./bridge": {
+      "types": "./src/bridge.d.ts",
+      "default": "./src/bridge.js"
+    }
   },
-  "scripts": { "test": "node --test test/*.test.js" },
-  "peerDependencies": { "react": ">=17" },
-  "peerDependenciesMeta": { "react": { "optional": true } }
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "peerDependencies": {
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
 }

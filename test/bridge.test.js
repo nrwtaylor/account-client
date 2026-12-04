@@ -48,3 +48,10 @@ test("protocol version: missing = v1 accepted; a different version gets a clear 
   const c = setup(); await c.handler(ev({ v: V + 1, type: T.SIGN_OUT, id: "3" })); assert.equal(c.signedOut(), 0);         // nothing executed
   assert.deepEqual(authMessage(null), { v: V, type: T.AUTH, user: null });
 });
+
+test("HELLO says nothing until the stored login is known (reporting null early causes redirect loops)", async () => {
+  let known; const a = setup({ getUser: () => known });
+  await a.handler(ev({ type: T.HELLO })); assert.deepEqual(a.sent, []);                 // not restored yet
+  known = null; await a.handler(ev({ type: T.HELLO })); assert.deepEqual(a.sent, [{ v: V, type: T.AUTH, user: null }]);   // restored: signed out
+  known = { uid: "u1" }; a.sent.length = 0; await a.handler(ev({ type: T.HELLO })); assert.equal(a.sent[0].user.uid, "u1");
+});

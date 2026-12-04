@@ -8,7 +8,8 @@ const ORIGIN = "https://example.com";
 // A fake browser: window with message listeners, and an iframe whose contentWindow runs the REAL bridge handler.
 function fakeEnv({ user = { uid: "u1", email: "a@b.co" }, bridge = true } = {}) {
   const listeners = new Set(); const nav = [];
-  const win = { location: { origin: ORIGIN, pathname: "/reports", search: "?a=1", hash: "#h", assign: (u) => nav.push(u) },
+  const session = new Map();
+  const win = { sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, v), removeItem: (k) => session.delete(k) }, location: { origin: ORIGIN, pathname: "/reports", search: "?a=1", hash: "#h", assign: (u) => nav.push(u) },
     addEventListener: (t, fn) => t === "message" && listeners.add(fn), removeEventListener: (t, fn) => listeners.delete(fn),
     fetch: async (url, init) => ({ status: win.nextStatus?.shift() ?? 200, url, auth: new Headers(init.headers).get("Authorization") }) };
   const dispatch = (data, source, origin = ORIGIN) => listeners.forEach((fn) => fn({ data, source, origin }));
@@ -76,4 +77,25 @@ test("requests carry the protocol version", async () => {
   e.frame.contentWindow.postMessage = (m, t) => { sent.push(m); return orig(m, t); };
   const c = boot(e); await c.ready; await c.getToken();
   assert.ok(sent.length && sent.every((m) => m.v === PROTOCOL_VERSION)); c.destroy();
+});
+
+test("race: ready never resolves 'signed out' just because the bridge has not restored the login yet", async () => {
+  const e = fakeEnv(); let known;                                                   // Firebase still reading IndexedDB
+  e.frame.contentWindow.postMessage = (msg) => createBridgeHandler({ origin: ORIGIN, parent: e.win, getUser: () => known, getToken: async () => null, signOut: async () => {},
+    post: (m) => setTimeout(() => e.dispatch(m, e.frame.contentWindow), 0) })({ origin: ORIGIN, source: e.win, data: msg });
+  const c = createAccountClient({ env: { window: e.win, document: e.doc }, timeout: 500 });
+  e.frame.contentWindow.postMessage({ v: PROTOCOL_VERSION, type: T.HELLO });        // what the kit sends on iframe load
+  let settled = false; c.ready.then(() => { settled = true; });
+  await new Promise((r) => setTimeout(r, 30)); assert.equal(settled, false);         // old behaviour: resolved null here => redirect loop
+  e.dispatch({ v: PROTOCOL_VERSION, type: T.AUTH, user: { uid: "u1" } }, e.frame.contentWindow);   // Firebase finished restoring
+  assert.equal((await c.ready).uid, "u1"); c.destroy();
+});
+
+test("redirect-loop guard: second automatic redirect within 15s is refused; signing in resets it", async () => {
+  const e = fakeEnv({ user: null }); const c = boot(e); await c.ready;
+  c.signIn({ guard: true }); assert.equal(e.nav.length, 1);
+  assert.throws(() => c.signIn({ guard: true }), { code: "account/redirect-loop" }); assert.equal(e.nav.length, 1);
+  c.signIn(); assert.equal(e.nav.length, 2);                                        // explicit (button) sign-in is never blocked
+  e.dispatch({ v: PROTOCOL_VERSION, type: T.AUTH, user: { uid: "u1" } }, e.frame.contentWindow);
+  c.signIn({ guard: true }); assert.equal(e.nav.length, 3); c.destroy();           // guard cleared once signed in
 });

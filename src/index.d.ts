@@ -6,7 +6,7 @@ export interface AccountClient {
   onChange(fn: (user: AccountUser | null) => void): () => void;
   getToken(opts?: { forceRefresh?: boolean }): Promise<string>;
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-  signIn(opts?: { next?: string; mode?: "signin" | "signup" }): void;
+  signIn(opts?: { next?: string; mode?: "signin" | "signup"; guard?: boolean }): void;
   signOut(): Promise<void>;
   destroy(): void;
 }

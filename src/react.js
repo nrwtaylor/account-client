@@ -26,8 +26,15 @@ export function AccountProvider({ accountUrl = "/account", children }) {
 export const useAccount = () => useContext(Ctx);
 
 // Renders children only when signed in; sends signed-out visitors to Account's sign-in page and back.
+// If that redirect would repeat within 15s, it stops and shows a message instead of looping.
 export function RequireAccount({ children, fallback = null }) {
   const a = useAccount();
-  useEffect(() => { if (a?.status === "signedOut") a.signIn(); }, [a?.status]); // eslint-disable-line
-  return a?.status === "signedIn" ? children : fallback;
+  const [loop, setLoop] = useState(null);
+  useEffect(() => {
+    if (a?.status !== "signedOut") return;
+    try { a.signIn({ guard: true }); } catch (e) { setLoop(e); }
+  }, [a?.status]); // eslint-disable-line
+  if (a?.status === "signedIn") return children;
+  if (loop) return h("p", { role: "alert" }, loop.message);
+  return fallback;
 }

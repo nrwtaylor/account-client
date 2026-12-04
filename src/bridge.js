@@ -1,4 +1,6 @@
-// Used by Account's /bridge page (not by apps). Free of Firebase and the DOM so it can be unit-tested.
+// Used by Account's /bridge page (not by apps). `getUser()` must return undefined until the stored login has been restored,
+// then the user object or null. Reporting null early makes apps think the user is signed out and redirect to sign-in.
+// Free of Firebase and the DOM so it can be unit-tested.
 // Only the embedding parent window, on this exact origin, is ever answered.
 import { MESSAGE as T, PROTOCOL_VERSION } from "./protocol.js";
 export { MESSAGE, PROTOCOL_VERSION } from "./protocol.js";
@@ -19,7 +21,10 @@ export function createBridgeHandler({ origin, parent, post, getToken, signOut, g
       return;
     }
     try {
-      if (m.type === T.HELLO) return send({ type: T.AUTH, user: getUser() });
+      if (m.type === T.HELLO) {
+        const u = getUser();                                   // undefined = stored login not restored yet: say nothing.
+        return u === undefined ? undefined : send({ type: T.AUTH, user: u });   // the first real AUTH message follows by itself
+      }
       if (m.type === T.GET_TOKEN && id) {
         const t = await getToken(m.forceRefresh === true);
         return send(t ? { type: T.TOKEN, id, ok: true, token: t.token, expiresAt: t.expiresAt }

@@ -3,6 +3,10 @@
 import { MESSAGE, PROTOCOL_VERSION } from "./protocol.js";
 export { MESSAGE, PROTOCOL_VERSION };
 
+const LOOP_KEY = "account-client:signin-at";   // sessionStorage flag only: a timestamp, never a token
+const LOOP_WINDOW_MS = 15000;
+const store = (win) => { try { return win.sessionStorage ?? null; } catch { return null; } };
+
 export function createAccountClient({ accountUrl = "/account", timeout = 10000, env } = {}) {
   const win = env?.window ?? window;
   const doc = env?.document ?? document;
@@ -29,6 +33,7 @@ export function createAccountClient({ accountUrl = "/account", timeout = 10000, 
     }
     if (m.type === MESSAGE.AUTH) {
       user = m.user ?? null;
+      if (user) { try { store(win)?.removeItem(LOOP_KEY); } catch {} }       // signed in: the guard has done its job
       if (!settled) { settled = true; clearTimeout(readyTimer); resolveReady(user); }
       listeners.forEach((fn) => fn(user));
     } else if (m.type === MESSAGE.TOKEN || m.type === MESSAGE.RESULT) {
@@ -70,7 +75,14 @@ export function createAccountClient({ accountUrl = "/account", timeout = 10000, 
       const res = await go(false);
       return res.status === 401 ? go(true) : res;
     },
-    signIn({ next, mode = "signin" } = {}) {
+    // guard:true (used by RequireAccount) refuses a second automatic redirect within 15s instead of looping forever.
+    signIn({ next, mode = "signin", guard = false } = {}) {
+      if (guard) {
+        const st = store(win), now = Date.now();
+        if (st && now - Number(st.getItem(LOOP_KEY) || 0) < LOOP_WINDOW_MS)
+          throw Object.assign(new Error("account-client: sign-in redirect loop stopped. Account says you are signed in, but this app's bridge reports signed out."), { code: "account/redirect-loop" });
+        try { st?.setItem(LOOP_KEY, String(now)); } catch {}
+      }
       const to = next ?? `${win.location.pathname}${win.location.search}${win.location.hash}`;
       win.location.assign(`${basePath}/auth/${mode}?next=${encodeURIComponent(to)}`);
     },

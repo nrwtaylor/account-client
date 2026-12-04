@@ -1,6 +1,6 @@
 {
   "name": "account-client",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Client for apps on the same origin as Account: signed-in user and Firebase ID token via a hidden iframe bridge. No Firebase, no config, no auth pages.",
   "type": "module",
   "license": "Apache-2.0",

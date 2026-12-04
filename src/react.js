@@ -9,7 +9,9 @@ export function AccountProvider({ accountUrl = "/account", children }) {
   const [state, setState] = useState({ status: "loading", user: null });
   useEffect(() => {
     let on = true;
-    const c = createAccountClient({ accountUrl });
+    let c;
+    try { c = createAccountClient({ accountUrl }); }
+    catch (e) { console.error(e.message); setState({ status: "error", user: null }); return; }   // e.g. served inside the bridge frame
     const apply = (u) => on && setState({ status: u ? "signedIn" : "signedOut", user: u });
     setClient(c);
     c.ready.then(apply).catch(() => on && setState({ status: "error", user: null }));

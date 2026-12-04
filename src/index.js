@@ -3,6 +3,7 @@
 import { MESSAGE, PROTOCOL_VERSION } from "./protocol.js";
 export { MESSAGE, PROTOCOL_VERSION };
 
+const FRAME_NAME = "account-bridge";          // window.name of the bridge iframe; lets an app detect it is running INSIDE that frame
 const LOOP_KEY = "account-client:signin-at";   // sessionStorage flag only: a timestamp, never a token
 const LOOP_WINDOW_MS = 15000;
 const store = (win) => { try { return win.sessionStorage ?? null; } catch { return null; } };
@@ -10,6 +11,9 @@ const store = (win) => { try { return win.sessionStorage ?? null; } catch { retu
 export function createAccountClient({ accountUrl = "/account", timeout = 10000, env } = {}) {
   const win = env?.window ?? window;
   const doc = env?.document ?? document;
+  // If /account/bridge is mis-routed to this app (e.g. a dev server's history fallback), the app boots inside the bridge
+  // iframe and would create another bridge iframe, and so on. Refuse, loudly, instead of nesting.
+  if (win.name === FRAME_NAME) throw Object.assign(new Error("account-client: this app is being served inside Account's bridge frame. Route /account/* to Account, not to this app."), { code: "account/nested" });
   const origin = win.location.origin;
   const base = new URL(accountUrl, origin);
   if (base.origin !== origin) throw new Error("account-client: Account must be on the same origin as this app");
@@ -23,6 +27,7 @@ export function createAccountClient({ accountUrl = "/account", timeout = 10000, 
   const readyTimer = setTimeout(() => { if (!settled) rejectReady(new Error("account-client: Account bridge did not respond")); }, timeout);
 
   const frame = doc.createElement("iframe");
+  frame.name = FRAME_NAME;
   function onMessage(ev) {
     if (ev.origin !== origin || ev.source !== frame.contentWindow) return;       // only our own bridge frame
     const m = ev.data;

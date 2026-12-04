@@ -99,3 +99,9 @@ test("redirect-loop guard: second automatic redirect within 15s is refused; sign
   e.dispatch({ v: PROTOCOL_VERSION, type: T.AUTH, user: { uid: "u1" } }, e.frame.contentWindow);
   c.signIn({ guard: true }); assert.equal(e.nav.length, 3); c.destroy();           // guard cleared once signed in
 });
+
+test("misrouted bridge: an app running inside the bridge frame refuses to nest another one", async () => {
+  const e = fakeEnv(); const c = boot(e); await c.ready; assert.equal(e.frame.name, "account-bridge"); c.destroy();   // the frame is named
+  const inner = fakeEnv(); inner.win.name = "account-bridge";
+  assert.throws(() => createAccountClient({ env: { window: inner.win, document: inner.doc } }), { code: "account/nested" });
+});

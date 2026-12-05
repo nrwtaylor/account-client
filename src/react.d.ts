@@ -7,4 +7,5 @@ export interface AccountContextValue {
 }
 export function AccountProvider(props: { accountUrl?: string; children?: ReactNode }): JSX.Element;
 export function useAccount(): AccountContextValue;
-export function RequireAccount(props: { children?: ReactNode; fallback?: ReactNode }): JSX.Element | null;
+export function RequireAccount(props: { children?: ReactNode; fallback?: ReactNode; required?: boolean }): JSX.Element | null;
+
